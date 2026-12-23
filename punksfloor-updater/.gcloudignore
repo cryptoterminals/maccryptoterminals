@@ -1,0 +1,4 @@
+test_local.py
+__pycache__/
+.gcloudignore
+README.md
