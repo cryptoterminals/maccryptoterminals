@@ -44,7 +44,7 @@ def getcoin(coin):
     return {'usd': q['price'], 'usd_24h_change': q['percent_change_24h'],
             'last_updated_at': utime.mktime((int(t[0:4]), int(t[5:7]), int(t[8:10]), int(t[11:13]), int(t[14:16]), int(t[17:19]), 0, 0))}
 
-PRICE_INTERVAL = 900  # seconds between price downloads (free API limit)
+PRICE_INTERVAL = 1800  # seconds between price downloads (free API limit)
 pricecache = None
 pricetime = 0
 
