@@ -1,8 +1,8 @@
+import gc
 import network
 import urequests
 import time
 import ntptime
-import json
 import os
 import uos
 import webrepl
@@ -16,7 +16,6 @@ import sys
 APNAME = ''
 PASSWORD = ''
 SERIALSPEED = 19200
-coingeckorequest = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,usd-coin,tether,dai&vs_currencies=usd&include_last_updated_at=true&include_24hr_change=true'
 punksrequest = 'http://www.punksfloorprice.com'
 #punksrequest = 'http://punksfloor-env.eba-bxyj2puu.us-east-1.elasticbeanstalk.com/'
 
@@ -32,15 +31,39 @@ def sendserial(command):
     uart.write(str(command))
     uart.write(str("*"))
 
+COINS = (('bitcoin', 'btc-bitcoin'), ('ethereum', 'eth-ethereum'), ('usd-coin', 'usdc-usd-coin'), ('tether', 'usdt-tether'), ('dai', 'dai-dai'))
+
+def getcoin(coin):
+    r = urequests.get('https://api.coinpaprika.com/v1/tickers/' + coin, headers={'User-Agent': 'CryptoTerminal/1.0'})
+    try:
+        d = r.json()
+    finally:
+        r.close()
+    t = d['last_updated']
+    q = d['quotes']['USD']
+    return {'usd': q['price'], 'usd_24h_change': q['percent_change_24h'],
+            'last_updated_at': utime.mktime((int(t[0:4]), int(t[5:7]), int(t[8:10]), int(t[11:13]), int(t[14:16]), int(t[17:19]), 0, 0))}
+
+PRICE_INTERVAL = 1800  # seconds between price downloads (free API limit)
+pricecache = None
+pricetime = 0
+
 def callcg():
+    global pricecache, pricetime
+    if pricecache and 0 <= time() - pricetime < PRICE_INTERVAL:
+        return pricecache
     while True:
         try:
-            response=urequests.get(coingeckorequest)
-            response = json.loads(response.content.decode('utf-8'))
-            return response
-        except:
+            result = {}
+            for name, coin in COINS:
+                gc.collect()
+                result[name] = getcoin(coin)
+            pricecache = result
+            pricetime = time()
+            return result
+        except Exception:
             sendserial("CGCALLFAIL")
-            utime.sleep(10)
+            utime.sleep(60)
 
 def check_connection():
     while (wlan.isconnected() == False):
@@ -185,7 +208,7 @@ while True:
         if (input != None):
             decoded_input = input.decode("utf-8")
             if (decoded_input == "UPDA"):
-                btc_last_call_timestamp, eth_last_call_timestamp, usdc_last_call_timestamp, usdt_last_call_timestamp = update(btc_last_call_timestamp, eth_last_call_timestamp, spi_last_call_timestamp, realoffset)
+                btc_last_call_timestamp, eth_last_call_timestamp, usdc_last_call_timestamp, usdt_last_call_timestamp, dai_last_call_timestamp = update(btc_last_call_timestamp, eth_last_call_timestamp, usdc_last_call_timestamp, usdt_last_call_timestamp, dai_last_call_timestamp, realoffset)
             elif (decoded_input == "WIFIGO"):
                 sendserial("OKNEWWIFI...")
                 PASSWORD = '.'
